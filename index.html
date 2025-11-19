@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ESL Exercise Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #c7c7cc; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #a1a1aa; 
+        }
+
+        /* Interactive Input Styles */
+        .answer-input {
+            border: 1px solid #d1d5db; /* gray-300 */
+            border-radius: 0.375rem; /* rounded-lg */
+            padding: 0.25rem 0.5rem; /* py-1 px-2 */
+            width: 10rem; /* fixed width */
+            text-align: center;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.95rem;
+            transition: border-color 0.2s;
+        }
+        .answer-input:focus {
+            outline: none;
+            border-color: #4f46e5; /* indigo-600 */
+            box-shadow: 0 0 0 1px #4f46e5;
+        }
+        .correct {
+            border-color: #10b981 !important; /* emerald-500 */
+            background-color: #ecfdf5; /* emerald-50 */
+            color: #065f46; /* emerald-800 */
+        }
+        .incorrect {
+            border-color: #ef4444 !important; /* red-500 */
+            background-color: #fef2f2; /* red-50 */
+            color: #991b1b; /* red-800 */
+        }
+
+        /* Print Styles - Still necessary for PDF download */
+        @media print {
+            .no-print {
+                display: none !important;
+            }
+            .print-only {
+                display: block !important;
+            }
+            body {
+                background-color: white;
+            }
+            .worksheet-container {
+                box-shadow: none;
+                border: none;
+                width: 100%;
+                max-width: 100%;
+                padding: 0;
+                margin: 0;
+            }
+            /* Revert input to a line for printing */
+            .answer-input {
+                border: none;
+                border-bottom: 1px solid black;
+                border-radius: 0;
+                background: transparent;
+                padding: 0;
+                display: inline-block;
+                width: 10rem;
+                color: black;
+            }
+            .answer-input.correct, .answer-input.incorrect {
+                border-color: black !important;
+                background: transparent !important;
+                color: black !important;
+            }
+            .page-break {
+                page-break-before: always;
+            }
+        }
+    </style>
+</head>
+<body class="text-gray-800 h-screen flex flex-col md:flex-row overflow-hidden">
+
+    <!-- Sidebar / Configuration Panel -->
+    <aside class="w-full md:w-1/3 lg:w-1/4 bg-white border-r border-gray-200 flex flex-col h-full shadow-lg z-10 no-print overflow-y-auto">
+        <div class="p-6 bg-indigo-600 text-white">
+            <h1 class="text-2xl font-bold"><i class="fa-solid fa-pen-nib mr-2"></i>ESL Builder</h1>
+            <p class="text-indigo-100 text-sm mt-1">Fill-in-the-blank Generator</p>
+        </div>
+
+        <form id="generatorForm" class="p-6 space-y-5 flex-1">
+            
+            <!-- Grammar Topic (Now a text input) -->
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Grammar Topic</label>
+                <div class="relative">
+                    <input type="text" id="topic" value="Simple past: affirmative, negative, interrogative" placeholder="e.g., Passive Voice, Conditionals, Future Simple..." class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                </div>
+                <p class="text-xs text-gray-500 mt-1">Enter any grammar topic. Supported topics will enforce specific rules.</p>
+            </div>
+
+            <!-- English Level -->
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">English Level (CEFR)</label>
+                <select id="level" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                    <option value="A1">A1 (Beginner)</option>
+                    <option value="A2">A2 (Elementary)</option>
+                    <option value="B1" selected>B1 (Intermediate)</option>
+                    <option value="B2">B2 (Upper Intermediate)</option>
+                    <option value="C1">C1 (Advanced)</option>
+                    <option value="C2">C2 (Proficiency)</option>
+                </select>
+            </div>
+
+            <!-- Target Age Group -->
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Target Age Group</label>
+                <select id="age" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                    <option value="primary">Primary School (Simple themes)</option>
+                    <option value="secondary" selected>Secondary School</option>
+                    <option value="university">University</option>
+                    <option value="adult">Adult (Professional themes)</option>
+                </select>
+            </div>
+            
+            <!-- Number of Exercises -->
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">Number of exercises: <span id="countDisplay" class="text-indigo-600 font-bold">10</span></label>
+                <input type="range" id="count" min="1" max="100" value="10" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+                <div class="flex justify-between text-xs text-gray-500 mt-1">
+                    <span>1</span>
+                    <span>100</span>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="pt-4">
+                <button type="submit" class="w-full text-white bg-indigo-600 hover:bg-indigo-700 focus:ring-4 focus:ring-indigo-300 font-medium rounded-lg text-sm px-5 py-3 text-center shadow-md transition-all transform hover:scale-[1.02]">
+                    <i class="fa-solid fa-wand-magic-sparkles mr-2"></i>Generate Worksheet
+                </button>
+            </div>
+        </form>
+        
+    </aside>
+
+    <!-- Main Content / Worksheet Preview -->
+    <main class="flex-1 h-full overflow-y-auto p-4 md:p-8 bg-gray-100 relative" id="previewArea">
+        
+        <!-- Toolbar -->
+        <div class="absolute top-4 right-8 flex space-x-3 no-print z-20">
+            <button onclick="checkAnswers()" id="checkAnswersBtn" class="bg-indigo-600 text-white hover:bg-indigo-700 font-medium rounded-lg text-sm px-4 py-2 shadow-sm hover:shadow-md transition-all hidden disabled:opacity-50" disabled>
+                <i class="fa-solid fa-circle-check mr-2"></i>Check Answers
+            </button>
+            
+            <!-- NEW BUTTON: Show/Hide Answers -->
+            <button onclick="toggleAnswers(this)" id="showAnswersBtn" class="bg-yellow-500 text-white hover:bg-yellow-600 font-medium rounded-lg text-sm px-4 py-2 shadow-sm hover:shadow-md transition-all hidden">
+                <i class="fa-solid fa-eye mr-2"></i>Show Answers
+            </button>
+            
+            <button onclick="downloadWorksheet()" class="bg-white text-gray-700 hover:text-indigo-600 border border-gray-300 font-medium rounded-lg text-sm px-4 py-2 shadow-sm hover:shadow-md transition-all">
+                <i class="fa-solid fa-download mr-2"></i>Download PDF
+            </button>
+            <button onclick="regenerateAll()" class="bg-white text-gray-700 hover:text-green-600 border border-gray-300 font-medium rounded-lg text-sm px-4 py-2 shadow-sm hover:shadow-md transition-all">
+                <i class="fa-solid fa-rotate mr-2"></i>Refresh
+            </button>
+        </div>
+
+        <!-- The Worksheet Paper (Interactive/Printable) -->
+        <div id="worksheet" class="worksheet-container bg-white shadow-xl max-w-4xl mx-auto p-12 md:p-16 rounded-sm relative hidden">
+            
+            <!-- Header -->
+            <header class="border-b-2 border-gray-800 pb-4 mb-8 flex justify-between items-end">
+                <div>
+                    <h2 class="text-3xl font-bold text-gray-900 uppercase tracking-wide">English Worksheet</h2>
+                    <p class="text-gray-500 mt-1" id="ws-subtitle">Grammar Practice</p>
+                </div>
+                <div class="text-right">
+                    <div class="mb-2"><span class="font-bold">Name:</span> __________________________</div>
+                    <div><span class="font-bold">Date:</span> __________________________</div>
+                </div>
+            </header>
+
+            <!-- Instructions -->
+            <div class="mb-6 bg-gray-50 p-4 rounded-lg border-l-4 border-indigo-500">
+                <h3 class="font-bold text-gray-800">Instructions:</h3>
+                <p id="ws-instructions" class="text-gray-700">Complete the sentences using the correct form of the verbs in parentheses.</p>
+            </div>
+
+            <!-- Score Feedback -->
+            <div id="score-feedback" class="mb-6 hidden no-print">
+                <!-- Score injected here -->
+            </div>
+
+
+            <!-- Exercises List -->
+            <ol id="exercises-list" class="list-decimal list-outside space-y-3 pl-5 text-lg text-gray-800 leading-relaxed font-serif">
+                <!-- Content injected via JS -->
+            </ol>
+
+            <!-- Footer (Level/Age) -->
+            <div class="mt-12 pt-4 border-t border-gray-300 flex justify-between text-xs text-gray-400">
+                <span id="ws-meta">Level: B1 | Age: Secondary</span>
+                <span>Generated by ESL Builder</span>
+            </div>
+            
+            <!-- NOTE: Teacher's Key section has been removed from here. -->
+        </div>
+
+        <!-- Empty State -->
+        <div id="empty-state" class="flex flex-col items-center justify-center h-full text-gray-400">
+            <i class="fa-solid fa-file-lines text-6xl mb-4 text-gray-300"></i>
+            <h2 class="text-xl font-medium">Ready to create?</h2>
+            <p class="text-sm mt-2">Configure the options on the left and click "Generate Worksheet".</p>
+        </div>
+
+    </main>
+
+    <script>
+        // --- DATA & LOGIC ---
+
+        // Comprehensive list of verbs with conjugations
+        const verbDatabase = [
+            { base: "be", past: "was/were", pp: "been", ing: "being", spanish: "ser/estar" },
+            { base: "have", past: "had", pp: "had", ing: "having", spanish: "tener" },
+            { base: "do", past: "did", pp: "done", ing: "doing", spanish: "hacer" },
+            { base: "say", past: "said", pp: "said", ing: "saying", spanish: "decir" },
+            { base: "go", past: "went", pp: "gone", ing: "going", spanish: "ir" },
+            { base: "get", past: "got", pp: "gotten", ing: "getting", spanish: "obtener" },
+            { base: "make", past: "made", pp: "made", ing: "making", spanish: "hacer/crear" },
+            { base: "know", past: "knew", pp: "known", ing: "knowing", spanish: "saber" },
+            { base: "think", past: "thought", pp: "thought", ing: "thinking", spanish: "pensar" },
+            { base: "take", past: "took", pp: "taken", ing: "taking", spanish: "tomar" },
+            { base: "see", past: "saw", pp: "seen", ing: "seeing", spanish: "ver" },
+            { base: "come", past: "came", pp: "come", ing: "coming", spanish: "venir" },
+            { base: "want", past: "wanted", pp: "wanted", ing: "wanting", spanish: "querer" },
+            { base: "look", past: "looked", pp: "looked", ing: "looking", spanish: "mirar" },
+            { base: "use", past: "used", pp: "used", ing: "using", spanish: "usar" },
+            { base: "find", past: "found", pp: "found", ing: "finding", spanish: "encontrar" },
+            { base: "give", past: "gave", pp: "given", ing: "giving", spanish: "dar" },
+            { base: "tell", past: "told", pp: "told", ing: "telling", spanish: "contar" },
+            { base: "work", past: "worked", pp: "worked", ing: "working", spanish: "trabajar" },
+            { base: "call", past: "called", pp: "called", ing: "calling", spanish: "llamar" },
+            { base: "try", past: "tried", pp: "tried", ing: "trying", spanish: "intentar" },
+            { base: "ask", past: "asked", pp: "asked", ing: "asking", spanish: "preguntar" },
+            { base: "need", past: "needed", pp: "needed", ing: "necesitar" },
+            { base: "feel", past: "felt", pp: "felt", ing: "feeling", spanish: "sentir" },
+            { base: "become", past: "became", pp: "become", ing: "becoming", spanish: "llegar a ser" },
+            { base: "leave", past: "left", pp: "left", ing: "leaving", spanish: "dejar/salir" },
+            { base: "put", past: "put", pp: "put", ing: "putting", spanish: "poner" },
+            { base: "mean", past: "meant", pp: "meant", ing: "meaning", spanish: "significar" },
+            { base: "keep", past: "kept", pp: "kept", ing: "keeping", spanish: "mantener" },
+            { base: "let", past: "let", pp: "let", ing: "letting", spanish: "dejar/permitir" },
+            { base: "begin", past: "began", pp: "begun", ing: "beginning", spanish: "empezar" },
+            { base: "eat", past: "ate", pp: "eaten", ing: "eating", spanish: "comer" },
+            { base: "drink", past: "drank", pp: "drunk", ing: "drinking", spanish: "beber" },
+            { base: "write", past: "wrote", pp: "written", ing: "writing", spanish: "escribir" },
+            { base: "read", past: "read", pp: "read", ing: "reading", spanish: "leer" },
+            { base: "speak", past: "spoke", pp: "spoken", ing: "speaking", spanish: "hablar" },
+            { base: "fly", past: "flew", pp: "flown", ing: "flying", spanish: "volar" },
+            { base: "run", past: "ran", pp: "run", ing: "running", spanish: "correr" },
+            { base: "sleep", past: "slept", pp: "slept", ing: "sleeping", spanish: "dormir" },
+            { base: "swim", past: "swam", pp: "swum", ing: "swimming", spanish: "nadar" },
+            { base: "teach", past: "taught", pp: "taught", ing: "teaching", spanish: "enseñar" },
+            { base: "buy", past: "bought", pp: "bought", ing: "buying", spanish: "comprar" }
+        ];
+
+        // Map user-friendly strings (or parts of strings) to internal logic IDs
+        const supportedTopicsMap = {
+            // Simple Tenses
+            "present simple": "present_simple",
+            "simple present": "present_simple", 
+            "past simple": "past_simple",
+            "simple past": "past_simple", 
+            "future simple": "future_simple",
+            "simple future": "future_simple", 
+            
+            // Continuous Tenses
+            "present continuous": "present_continuous",
+            "present progressive": "present_continuous",
+            "past continuous": "past_continuous",
+            "future continuous": "future_continuous",
+            
+            // Perfect Tenses
+            "present perfect": "present_perfect", 
+            "past perfect": "past_perfect",
+            
+            // Perfect Continuous Tenses
+            "present perfect continuous": "present_perfect_continuous",
+            "past perfect continuous": "past_perfect_continuous",
+            "future perfect continuous": "future_perfect_continuous", 
+            
+            // Other Structures
+            "verb to be": "be_verb",
+            "tobe": "be_verb",
+            "question tag": "question_tag",
+            "used to": "used_to", 
+            
+            // Modal Verbs (New)
+            "can": "can",
+            "could": "could",
+            "should": "should",
+            "must": "must",
+            "might": "might",
+            "may": "may",
+            "will": "future_simple", // will is often taught as a modal
+        };
+        const defaultTopicName = "Grammar Practice";
+
+
+        // Context templates to make sentences feel real
+        const subjects = ["I", "You", "He", "She", "It", "We", "They", "The teacher", "My friend", "The dog", "Our team", "The doctor", "My parents", "The students"];
+        const timeMarkers = {
+            past: ["yesterday", "last week", "two days ago", "in 1999", "last night", "when I was young"],
+            present: ["every day", "usually", "always", "often", "on Mondays", "right now", "at the moment"],
+            future: ["tomorrow", "next year", "soon", "later today", "next month", "in the future"],
+            perfect: ["just", "already", "yet", "since 2010", "for two hours", "lately", "recently"],
+            perfect_cont: ["for two hours", "since Monday", "all day", "for a long time"],
+            past_perfect: ["before I arrived", "when she called", "by the time we finished"],
+            future_cont: ["this time tomorrow", "next week", "at 10 am tomorrow"],
+            used_to: ["in my childhood", "when I lived abroad", "10 years ago"]
+        };
+        
+        const contexts = {
+            generic: ["at home", "in the park", "to school", "very fast", "slowly", "with passion", "the homework", "a new car", "a delicious meal", "the truth", "a song"],
+            travel: ["to Paris", "the ticket", "a long journey", "the passport", "around the world", "by plane", "at the hotel"],
+            business: ["the report", "the meeting", "a contract", "the manager", "late", "efficiently", "the deadline", "the new client"],
+            technology: ["the software", "a new computer", "the code", "online", "the website", "the data", "a robot", "the application"],
+            school: ["the lesson", "the exam", "a book", "the answer", "in the library", "chemistry", "the essay"]
+        };
+
+        // UI Elements
+        const form = document.getElementById('generatorForm');
+        const countInput = document.getElementById('count');
+        const countDisplay = document.getElementById('countDisplay');
+        const worksheetDiv = document.getElementById('worksheet');
+        const emptyState = document.getElementById('empty-state');
+        const topicInput = document.getElementById('topic');
+        const checkAnswersBtn = document.getElementById('checkAnswersBtn');
+        const showAnswersBtn = document.getElementById('showAnswersBtn'); // Added UI element reference
+        const scoreFeedbackDiv = document.getElementById('score-feedback');
+
+
+        // Global array to store correct answers for checking/printing
+        let currentExercisesData = [];
+
+        // Update slider value display
+        countInput.addEventListener('input', (e) => {
+            countDisplay.textContent = e.target.value;
+        });
+
+        // Main Generation Logic
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            generateWorksheet();
+        });
+
+        function regenerateAll() {
+            if(worksheetDiv.classList.contains('hidden')) return;
+            generateWorksheet();
+        }
+
+        function getRandomElement(arr) {
+            return arr[Math.floor(Math.random() * arr.length)];
+        }
+
+        function generateWorksheet() {
+            // Reset state
+            currentExercisesData = [];
+            scoreFeedbackDiv.classList.add('hidden');
+            scoreFeedbackDiv.innerHTML = '';
+            checkAnswersBtn.classList.add('hidden');
+            checkAnswersBtn.disabled = false;
+            showAnswersBtn.innerHTML = `<i class="fa-solid fa-eye mr-2"></i>Show Answers`; // Reset button text
+            
+            // 1. Gather Data
+            const rawTopic = topicInput.value.trim();
+            const normalizedTopic = rawTopic.toLowerCase();
+            
+            // Map the user input to an internal topic ID, defaulting to 'mixed'
+            let internalTopic = 'mixed';
+            
+            // Check for direct matches in the map
+            for (const key in supportedTopicsMap) {
+                if (normalizedTopic.includes(key) && key !== 'mixed') {
+                    internalTopic = supportedTopicsMap[key];
+                    break;
+                }
+            }
+
+            // Determine requested forms (default to affirmative if none specified)
+            const forms = {
+                affirmative: normalizedTopic.includes('affirmative') || (!normalizedTopic.includes('negative') && !normalizedTopic.includes('interrogative')),
+                negative: normalizedTopic.includes('negative'),
+                interrogative: normalizedTopic.includes('interrogative')
+            };
+            
+            // If the topic is a fixed structure (like Question Tag or To Be), don't try to mix forms
+            if (internalTopic === 'question_tag' || internalTopic === 'be_verb') {
+                forms.affirmative = true;
+                forms.negative = false;
+                forms.interrogative = false;
+            }
+
+
+            const level = document.getElementById('level').value;
+            const age = document.getElementById('age').value;
+            const count = parseInt(document.getElementById('count').value);
+
+            // 2. Process Vocabulary
+            let activeContexts = [...contexts.generic];
+            
+            // Auto-add contexts based on Age
+            if (age === 'adult') activeContexts = activeContexts.concat(contexts.business);
+            if (age === 'university') activeContexts = activeContexts.concat(contexts.school, contexts.technology);
+            
+            // 3. Generate Exercises
+            const exercises = [];
+            
+            for (let i = 0; i < count; i++) {
+                exercises.push(createExercise(internalTopic, activeContexts, level, forms)); 
+            }
+            
+            currentExercisesData = exercises; // Save for answer checking
+
+            // 4. Render to DOM
+            renderWorksheet(exercises, rawTopic, level, age, internalTopic);
+            
+            // 5. Show/Hide UI
+            emptyState.classList.add('hidden');
+            worksheetDiv.classList.remove('hidden');
+            checkAnswersBtn.classList.remove('hidden');
+            showAnswersBtn.classList.remove('hidden'); // Show the new button
+        }
+
+        function getPronounFromSubject(subject) {
+            if (["He", "She", "It"].includes(subject)) return subject.toLowerCase();
+            if (["The teacher", "My friend", "The doctor"].includes(subject)) return "he";
+            if (subject === "The dog") return "it";
+            if (subject === "Our team") return "we";
+            if (["My parents", "The students", "They"].includes(subject)) return "they";
+            return subject.toLowerCase();
+        }
+
+        function getAuxiliaries(subject, verbBase) {
+            const isThirdPerson = ['He', 'She', 'It', 'The teacher', 'My friend', 'The doctor', 'The dog'].includes(subject);
+            const aux = isThirdPerson ? 'is' : (subject === 'I' ? 'am' : 'are');
+            const ppAux = isThirdPerson ? "has" : "have";
+            const pastAux = ['I', 'He', 'She', 'It', 'The teacher', 'My friend', 'The dog'].includes(subject) ? "was" : "were";
+            
+            return { aux, ppAux, pastAux };
+        }
+
+        function createExercise(topic, contextList, level, forms) {
+            const subject = getRandomElement(subjects);
+            const verbObj = getRandomElement(verbDatabase);
+            const object = getRandomElement(contextList);
+            
+            let sentence = "";
+            let answer = "";
+            let verbInParentheses = `(${verbObj.base})`;
+            const targetPronoun = getPronounFromSubject(subject);
+            const { aux, ppAux, pastAux } = getAuxiliaries(subject, verbObj.base);
+
+            // Select a form based on what is requested
+            const availableForms = [];
+            if (forms.affirmative) availableForms.push(0);
+            if (forms.negative) availableForms.push(1);
+            if (forms.interrogative) availableForms.push(2);
+
+            const formIndex = getRandomElement(availableForms);
+
+            // Check if topic is a modal verb
+            const isModal = ['can', 'could', 'should', 'must', 'might', 'may'].includes(topic);
+
+            // Determine Grammar Rules based on Topic
+            if (isModal) {
+                const modalVerb = topic;
+                const capitalizedModal = modalVerb.charAt(0).toUpperCase() + modalVerb.slice(1);
+
+                if (formIndex === 0) { // Affirmative
+                    answer = `${modalVerb} ${verbObj.base}`;
+                    sentence = `${subject} ___________ (${verbObj.base}) ${object}.`;
+                    verbInParentheses = `${verbObj.base}`;
+                } else if (formIndex === 1) { // Negative
+                    let contraction;
+                    if (modalVerb === 'can') contraction = "can't";
+                    else if (modalVerb === 'must') contraction = "mustn't";
+                    else contraction = modalVerb + "n't";
+                    
+                    answer = `${contraction} ${verbObj.base}`;
+                    sentence = `${subject} ___________ (${verbObj.base}) ${object}.`;
+                    verbInParentheses = `not ${verbObj.base}`;
+                } else { // Interrogative
+                    // MODAL + Subject + Base?
+                    answer = `${capitalizedModal} ${verbObj.base}`; 
+                    sentence = `___________ (${verbObj.base}) ${subject.toLowerCase()} ${object}?`;
+                    verbInParentheses = `${verbObj.base}`;
+                }
+
+            } else {
+                // Existing Tense and Structure Logic
+                switch (topic) {
+                    
+                    case 'question_tag':
+                        // (Fixed logic for question tag as it doesn't follow standard Aff/Neg/Int)
+                        const isBe = Math.random() > 0.6; 
+                        const isPositive = Math.random() > 0.5;
+                        let statement = "";
+                        let finalPronoun = getPronounFromSubject(subject);
+
+                        if (isBe) {
+                            const auxVerb = (finalPronoun === 'i') ? 'am' : 
+                                            (['he', 'she', 'it'].includes(finalPronoun) ? 'is' : 'are');
+                            
+                            if (isPositive) {
+                                statement = `${subject} ${auxVerb} ready for the exam`;
+                                answer = (auxVerb === 'am') ? `aren't ${finalPronoun}` : `${auxVerb}n't ${finalPronoun}`; 
+                            } else {
+                                statement = `${subject} ${auxVerb} not ready for the meeting`;
+                                answer = `${auxVerb} ${finalPronoun}`;
+                            }
+                        } else {
+                            const verbForSimpleTense = getRandomElement(verbDatabase.filter(v => v.base !== 'be' && v.base !== 'have')); 
+                            const isThirdPerson = ['he', 'she', 'it'].includes(finalPronoun);
+                            const mainAux = isThirdPerson ? 'does' : 'do';
+                            
+                            if (isPositive) {
+                                const simpleVerb = isThirdPerson ? verbForSimpleTense.base + 's' : verbForSimpleTense.base;
+                                statement = `${subject} ${simpleVerb} ${object}`;
+                                answer = `${mainAux}n't ${finalPronoun}`;
+                            } else {
+                                statement = `${subject} do not ${verbForSimpleTense.base} ${object}`;
+                                answer = `${mainAux.replace('does','do')} ${finalPronoun}`;
+                            }
+                        }
+                        
+                        sentence = `${statement}, ___________?`;
+                        verbInParentheses = ""; 
+                        break;
+
+                    case 'used_to':
+                        const usedToMarker = getRandomElement(timeMarkers.used_to);
+                        if (formIndex === 0) { // Affirmative
+                            answer = `used to ${verbObj.base}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${usedToMarker}.`;
+                            verbInParentheses = `${verbObj.base}`;
+                        } else if (formIndex === 1) { // Negative
+                            answer = `didn't use to ${verbObj.base}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${usedToMarker}.`;
+                            verbInParentheses = `not ${verbObj.base}`;
+                        } else { // Interrogative
+                            answer = `Did use to ${verbObj.base}`; 
+                            sentence = `___________ (${verbObj.base}) ${subject.toLowerCase()} ${object} ${usedToMarker}?`;
+                            verbInParentheses = `${verbObj.base}`; 
+                        }
+                        break;
+
+                    case 'present_simple':
+                        const psTimeMarker = getRandomElement(timeMarkers.present);
+                        const isThirdPerson = ['He', 'She', 'It', 'The teacher', 'The dog', 'My friend', 'The doctor'].includes(subject);
+                        const mainAux = isThirdPerson ? 'does' : 'do';
+
+                        if (formIndex === 0) { // Affirmative
+                            if (verbObj.base === 'be') answer = aux;
+                            else if (isThirdPerson && verbObj.base === 'have') answer = 'has';
+                            else if (isThirdPerson) answer = verbObj.base + (verbObj.base.endsWith('o') || verbObj.base.endsWith('sh') || verbObj.base.endsWith('ch') ? 'es' : 's');
+                            else answer = verbObj.base;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${psTimeMarker}.`;
+                            verbInParentheses = `${verbObj.base}`;
+                        } else if (formIndex === 1) { // Negative
+                            answer = `${mainAux}n't ${verbObj.base}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${psTimeMarker}.`;
+                            verbInParentheses = `not ${verbObj.base}`;
+                        } else { // Interrogative
+                            answer = `${mainAux} ${verbObj.base}`;
+                            sentence = `___________ (${verbObj.base}) ${subject.toLowerCase()} ${object} ${psTimeMarker}?`;
+                            verbInParentheses = `${verbObj.base}`; 
+                        }
+                        break;
+                    
+                    case 'present_continuous':
+                        const pcTimeMarker = getRandomElement(['now', 'at the moment', 'currently']);
+                        if (formIndex === 0) { // Affirmative
+                            answer = `${aux} ${verbObj.ing}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${pcTimeMarker}.`;
+                            verbInParentheses = `${verbObj.base}`;
+                        } else if (formIndex === 1) { // Negative
+                            answer = `${aux}n't ${verbObj.ing}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${pcTimeMarker}.`;
+                            verbInParentheses = `not ${verbObj.base}`;
+                        } else { // Interrogative
+                            answer = `${aux} ${verbObj.ing}`;
+                            sentence = `___________ (${verbObj.base}) ${subject.toLowerCase()} ${object} ${pcTimeMarker}?`;
+                            verbInParentheses = `${verbObj.base}`; 
+                        }
+                        break;
+
+                    case 'past_simple':
+                        const pastTimeMarker = getRandomElement(timeMarkers.past);
+                        if (formIndex === 0) { // Affirmative
+                            answer = verbObj.past;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${pastTimeMarker}.`;
+                            verbInParentheses = `${verbObj.base}`;
+                        } else if (formIndex === 1) { // Negative
+                            answer = `didn't ${verbObj.base}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${pastTimeMarker}.`;
+                            verbInParentheses = `not ${verbObj.base}`;
+                        } else { // Interrogative
+                            answer = `Did ${verbObj.base}`; 
+                            sentence = `___________ (${verbObj.base}) ${subject.toLowerCase()} ${object} ${pastTimeMarker}?`;
+                            verbInParentheses = `${verbObj.base}`; 
+                        }
+                        break;
+                    
+                    case 'past_continuous':
+                        const contTimeMarker = "when the phone rang";
+                        if (formIndex === 0) { // Affirmative
+                            answer = `${pastAux} ${verbObj.ing}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${contTimeMarker}.`;
+                            verbInParentheses = `${verbObj.base}`;
+                        } else if (formIndex === 1) { // Negative
+                            answer = `${pastAux}n't ${verbObj.ing}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${contTimeMarker}.`;
+                            verbInParentheses = `not ${verbObj.base}`;
+                        } else { // Interrogative
+                            answer = `${pastAux} ${verbObj.ing}`;
+                            sentence = `___________ (${verbObj.base}) ${subject.toLowerCase()} ${object} ${contTimeMarker}?`;
+                            verbInParentheses = `${verbObj.base}`; 
+                        }
+                        break;
+
+                    case 'present_perfect':
+                        const ppTimeMarker = getRandomElement(timeMarkers.perfect);
+                        if (formIndex === 0) { // Affirmative
+                            answer = `${ppAux} ${verbObj.pp}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${ppTimeMarker}.`;
+                            verbInParentheses = `${verbObj.base}`;
+                        } else if (formIndex === 1) { // Negative
+                            answer = `${ppAux}n't ${verbObj.pp}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${ppTimeMarker}.`;
+                            verbInParentheses = `not ${verbObj.base}`;
+                        } else { // Interrogative
+                            answer = `${ppAux} ${verbObj.pp}`;
+                            sentence = `___________ (${verbObj.base}) ${subject.toLowerCase()} ${object} ${ppTimeMarker}?`;
+                            verbInParentheses = `${verbObj.base}`; 
+                        }
+                        break;
+                    
+                    case 'present_perfect_continuous':
+                        const ppcTimeMarker = getRandomElement(timeMarkers.perfect_cont);
+                        if (formIndex === 0) { // Affirmative
+                            answer = `${ppAux} been ${verbObj.ing}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${ppcTimeMarker}.`;
+                            verbInParentheses = `${verbObj.base}`;
+                        } else if (formIndex === 1) { // Negative
+                            answer = `${ppAux}n't been ${verbObj.ing}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${ppcTimeMarker}.`;
+                            verbInParentheses = `not ${verbObj.base}`;
+                        } else { // Interrogative
+                            answer = `${ppAux} been ${verbObj.ing}`;
+                            sentence = `___________ (${verbObj.base}) ${subject.toLowerCase()} been ${object} ${ppcTimeMarker}?`;
+                            verbInParentheses = `${verbObj.base}`; 
+                        }
+                        break;
+                    
+                    case 'past_perfect':
+                        const ppeTimeMarker = getRandomElement(timeMarkers.past_perfect);
+                        const hadAux = "had";
+                        if (formIndex === 0) { // Affirmative
+                            answer = `${hadAux} ${verbObj.pp}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${ppeTimeMarker}.`;
+                            verbInParentheses = `${verbObj.base}`;
+                        } else if (formIndex === 1) { // Negative
+                            answer = `${hadAux}n't ${verbObj.pp}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${ppeTimeMarker}.`;
+                            verbInParentheses = `not ${verbObj.base}`;
+                        } else { // Interrogative
+                            answer = `${hadAux} ${verbObj.pp}`;
+                            sentence = `___________ (${verbObj.base}) ${subject.toLowerCase()} ${object} ${ppeTimeMarker}?`;
+                            verbInParentheses = `${verbObj.base}`; 
+                        }
+                        break;
+
+                    case 'past_perfect_continuous':
+                        const ppceTimeMarker = getRandomElement(timeMarkers.past_perfect); 
+                        const hadBeenAux = "had been";
+                        if (formIndex === 0) { // Affirmative
+                            answer = `${hadBeenAux} ${verbObj.ing}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${ppceTimeMarker}.`;
+                            verbInParentheses = `${verbObj.base}`;
+                        } else if (formIndex === 1) { // Negative
+                            answer = `hadn't been ${verbObj.ing}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${ppceTimeMarker}.`;
+                            verbInParentheses = `not ${verbObj.base}`;
+                        } else { // Interrogative
+                            answer = `Had been ${verbObj.ing}`;
+                            sentence = `___________ (${verbObj.base}) ${subject.toLowerCase()} been ${object} ${ppceTimeMarker}?`;
+                            verbInParentheses = `${verbObj.base}`; 
+                        }
+                        break;
+
+                    case 'future_simple':
+                        const futureTimeMarker = getRandomElement(timeMarkers.future);
+                        if (formIndex === 0) { // Positive
+                            answer = `will ${verbObj.base}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${futureTimeMarker}.`;
+                            verbInParentheses = `${verbObj.base}`;
+                        } else if (formIndex === 1) { // Negative
+                            answer = `won't ${verbObj.base}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${futureTimeMarker}.`;
+                            verbInParentheses = `not ${verbObj.base}`;
+                        } else { // Interrogative
+                            answer = `Will ${verbObj.base}`;
+                            sentence = `___________ (${verbObj.base}) ${subject.toLowerCase()} ${object} ${futureTimeMarker}?`;
+                            verbInParentheses = `${verbObj.base}`;
+                        }
+                        break;
+                    
+                    case 'future_continuous':
+                        const fcTimeMarker = getRandomElement(timeMarkers.future_cont);
+                        const willBeAux = "will be";
+                        if (formIndex === 0) { // Affirmative
+                            answer = `${willBeAux} ${verbObj.ing}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${fcTimeMarker}.`;
+                            verbInParentheses = `${verbObj.base}`;
+                        } else if (formIndex === 1) { // Negative
+                            answer = `won't be ${verbObj.ing}`;
+                            sentence = `${subject} ___________ (${verbObj.base}) ${object} ${fcTimeMarker}.`;
+                            verbInParentheses = `not ${verbObj.base}`;
+                        } else { // Interrogative
+                            answer = `Will be ${verbObj.ing}`;
+                            sentence = `___________ (${verbObj.base}) ${subject.toLowerCase()} be ${object} ${fcTimeMarker}?`;
+                            verbInParentheses = `${verbObj.base}`;
+                        }
+                        break;
+
+                    case 'be_verb':
+                        // (Fixed logic for To Be mix)
+                        const isPast = Math.random() > 0.5;
+                        let timeMarker;
+                        if (isPast) {
+                            timeMarker = getRandomElement(timeMarkers.past);
+                            if(['I','He','She','It', 'The dog'].includes(subject)) answer = "was"; else answer = "were";
+                        } else {
+                            timeMarker = getRandomElement(timeMarkers.present);
+                            if(subject === 'I') answer = 'am';
+                            else if(['He','She','It', 'The dog'].includes(subject)) answer = 'is';
+                            else answer = 'are';
+                        }
+                        sentence = `${subject} ___________ (be) ${object} ${timeMarker}.`;
+                        break;
+
+
+                    default: // Mixed / Fallback
+                        const topics = ['present_simple', 'past_simple', 'present_perfect', 'future_simple', 'used_to'];
+                        return createExercise(getRandomElement(topics), contextList, level, forms);
+                }
+            }
+
+            return { question: sentence, answer: answer, base: isModal ? `${topic} + ${verbObj.base}` : (topic === 'question_tag' ? 'Tag' : verbInParentheses.replace(/\(|\)/g, '')) };
+        }
+
+        function downloadWorksheet() {
+            const rawTopic = document.getElementById('topic').value.trim();
+            const level = document.getElementById('level').value;
+            const originalTitle = document.title;
+
+            // 1. Sanitize topic for filename: replace non-alphanumeric chars and spaces with hyphens
+            const sanitizedTopic = rawTopic.replace(/[^a-zA-Z0-9\s]/g, '').trim().replace(/\s+/g, '-');
+            
+            // 2. Construct the new title/filename
+            const newTitle = `ESL-${sanitizedTopic}-${level}`;
+
+            // 3. Temporarily change the document title
+            document.title = newTitle;
+
+            // 4. Trigger the print dialog (which uses the document title as the default filename)
+            window.print();
+
+            // 5. Restore the original title after a slight delay
+            setTimeout(() => {
+                document.title = originalTitle;
+            }, 500); 
+        }
+
+        function renderWorksheet(exercises, rawTopic, level, age, internalTopic) {
+            // Update Header Info
+            const displayTopic = rawTopic.trim() || defaultTopicName;
+            
+            let subtitleText = `${displayTopic} • ${level} Level`;
+            if (internalTopic === 'mixed' && displayTopic !== defaultTopicName) {
+                 subtitleText += ' (Mixed Practice)';
+            } else if (internalTopic !== 'mixed') {
+                subtitleText = `${displayTopic} • ${level} Level`;
+            }
+
+            document.getElementById('ws-subtitle').textContent = subtitleText;
+            document.getElementById('ws-meta').textContent = `Level: ${level} | Age Group: ${age.charAt(0).toUpperCase() + age.slice(1)}`;
+
+            // Update Instructions based on the internal topic
+            const instructionsEl = document.getElementById('ws-instructions');
+            const normalizedTopic = rawTopic.toLowerCase();
+            
+            // Define which topics should show the detailed instruction
+            const detailedInstructionTopics = ['future_simple', 'past_simple', 'present_perfect', 'future_continuous', 'past_continuous', 'present_continuous', 'used_to', 'past_perfect', 'present_perfect_continuous', 'past_perfect_continuous', 'can', 'could', 'should', 'must', 'might', 'may'];
+            
+            const needsDetailedInstruction = detailedInstructionTopics.some(t => normalizedTopic.includes(t));
+
+            if (internalTopic === 'question_tag') {
+                instructionsEl.textContent = 'Complete the sentences with the correct Question Tag.';
+            } else if (needsDetailedInstruction && (normalizedTopic.includes('negative') || normalizedTopic.includes('interrogative'))) {
+                 instructionsEl.textContent = 'Complete the sentences using the correct form of the verbs in parentheses (Affirmative, Negative, or Interrogative).';
+            }
+            else {
+                instructionsEl.textContent = 'Complete the sentences using the correct form of the verbs in parentheses.';
+            }
+
+
+            // Render Questions
+            const listContainer = document.getElementById('exercises-list');
+            listContainer.innerHTML = '';
+            
+            // NOTE: Answer Key generation for print has been removed.
+
+            exercises.forEach((ex, index) => {
+                // Interactive Question Rendering
+                const li = document.createElement('li');
+                li.className = "py-0.5"; // List item for numbering, minimum vertical spacing
+                li.setAttribute('data-correct-answer', ex.answer); // Store answer for interactive display
+                
+                // Inner div to manage the flex layout of the question parts
+                const contentWrapper = document.createElement('div');
+                contentWrapper.className = "flex flex-wrap items-center pl-2"; 
+
+                // Create the interactive input
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.className = 'answer-input mx-2';
+                input.setAttribute('data-correct-answer', ex.answer);
+                input.id = `q-${index}`;
+
+                // Insert the input into the sentence structure
+                let parts = ex.question.split('___________');
+                
+                // The structure will be: Part 1 + Input + Part 2
+                
+                const questionFragment = document.createDocumentFragment();
+                
+                // Part 1 (Text before the blank)
+                questionFragment.appendChild(document.createTextNode(parts[0].trim()));
+                
+                // The Blank (Input box)
+                questionFragment.appendChild(input);
+
+                // Part 2 (Text after the blank, including the verb in parentheses)
+                let trailingText = parts[1].trim();
+
+                // Handle verb in parentheses display logic
+                if (internalTopic !== 'question_tag') {
+                    // Remove existing (Verb) placeholder from the trailing text if it was moved to the end
+                    trailingText = trailingText.replace(/\(\w+.*\)/, '').trim(); 
+
+                    // Check if question ends with ? (Interrogative)
+                    if (ex.question.includes('?')) {
+                        trailingText = trailingText.replace('?', '').trim();
+                        // Add the base verb after the blank
+                        trailingText += ` (${ex.base})?`;
+                    } else {
+                        // For statements, ensure the verb in parentheses is at the end.
+                        trailingText += ` (${ex.base}).`;
+                    }
+                } else if (internalTopic === 'question_tag') {
+                    // Ensure the question tag is correctly formed and includes the question mark
+                    trailingText = trailingText.replace(/\(\w+.*\)/, '').trim();
+                    trailingText += '?';
+                }
+                
+                questionFragment.appendChild(document.createTextNode(trailingText));
+                
+                // Append the fragment to the content wrapper
+                contentWrapper.appendChild(questionFragment);
+                
+                // Append the wrapper to the list item
+                li.appendChild(contentWrapper);
+
+                listContainer.appendChild(li);
+
+                // NOTE: Print Answer Key Item generation removed here.
+            });
+        }
+        
+        function normalizeAnswer(answer) {
+            // Remove leading/trailing spaces and convert to lowercase for case-insensitive checking
+            return answer.trim().toLowerCase().replace(/['".,\/#!$%\^&\*;:{}=\-_`~()]/g,"").replace(/\s{2,}/g," ");
+        }
+
+        function checkAnswers() {
+            const inputs = document.querySelectorAll('#exercises-list .answer-input');
+            let correctCount = 0;
+            const totalCount = inputs.length;
+
+            inputs.forEach(input => {
+                const userAnswer = normalizeAnswer(input.value);
+                const correctAnswer = normalizeAnswer(input.getAttribute('data-correct-answer'));
+
+                input.classList.remove('correct', 'incorrect');
+
+                // Basic check for exact match
+                if (userAnswer === correctAnswer) {
+                    input.classList.add('correct');
+                    correctCount++;
+                } else {
+                    input.classList.add('incorrect');
+                }
+                
+                // Disable input after checking
+                input.disabled = true;
+            });
+            
+            // Disable the check button
+            checkAnswersBtn.disabled = true;
+            // Hide the Show Answers button since results are visible
+            showAnswersBtn.classList.add('hidden');
+
+            // Display Score Feedback
+            scoreFeedbackDiv.innerHTML = `
+                <div class="bg-blue-50 border-l-4 border-blue-400 text-blue-800 p-4 rounded-lg">
+                    <h4 class="font-bold text-lg mb-1">Results:</h4>
+                    <p>You scored <span class="text-xl font-extrabold">${correctCount} / ${totalCount}</span> correct answers.</p>
+                </div>
+            `;
+            scoreFeedbackDiv.classList.remove('hidden');
+        }
+        
+        function toggleAnswers(button) {
+            const listItems = document.querySelectorAll('#exercises-list li');
+            const isShowing = button.textContent.includes("Hide");
+
+            listItems.forEach((li, index) => {
+                const answerText = li.getAttribute('data-correct-answer');
+                const answerDisplayId = `answer-display-${index}`;
+                let answerDisplay = document.getElementById(answerDisplayId);
+
+                if (isShowing) {
+                    // Hide answers
+                    if (answerDisplay) {
+                        answerDisplay.remove();
+                    }
+                } else {
+                    // Show answers
+                    if (!answerDisplay) {
+                        answerDisplay = document.createElement('span');
+                        answerDisplay.id = answerDisplayId;
+                        answerDisplay.className = 'answer-key text-sm font-mono text-indigo-600 ml-4 py-1 px-2 rounded-full bg-indigo-50 border border-indigo-200 shadow-sm';
+                        answerDisplay.textContent = `[Answer: ${answerText}]`;
+                        
+                        // Append the answer display to the content wrapper inside the li
+                        const contentWrapper = li.querySelector('.flex.flex-wrap');
+                        if (contentWrapper) {
+                             contentWrapper.appendChild(answerDisplay);
+                        }
+                    }
+                }
+            });
+
+            // Toggle button text and icon
+            if (isShowing) {
+                button.innerHTML = `<i class="fa-solid fa-eye mr-2"></i>Show Answers`;
+            } else {
+                button.innerHTML = `<i class="fa-solid fa-eye-slash mr-2"></i>Hide Answers`;
+            }
+        }
+    </script>
+</body>
+</html>
